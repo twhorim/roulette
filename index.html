@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>무한 룰렛 발표자 뽑기</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX compilation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;700;900&display=swap');
+        body { font-family: 'Pretendard', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        .wheel-transition { transition: transform 3500ms cubic-bezier(0.1, 0, 0, 1); }
+    </style>
+</head>
+<body class="bg-[#f8fafc]">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // 아이콘 컴포넌트 (SVG 직접 구현)
+        const IconRotate = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        );
+        const IconTrophy = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        );
+        const IconUserMinus = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+        );
+        const IconVolume2 = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        );
+        const IconVolumeX = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" x2="17" y1="9" y2="15"/><line x1="17" x2="23" y1="9" y2="15"/></svg>
+        );
+
+        const App = () => {
+            const [inputText, setInputText] = useState("발표자 1\n발표자 2\n발표자 3\n발표자 4\n발표자 5");
+            const [items, setItems] = useState([]);
+            const [isSpinning, setIsSpinning] = useState(false);
+            const [rotation, setRotation] = useState(0);
+            const [winner, setWinner] = useState(null);
+            const [history, setHistory] = useState([]);
+            const [isMuted, setIsMuted] = useState(false);
+
+            const spinAudioRef = useRef(null);
+            const fanfareAudioRef = useRef(null);
+
+            useEffect(() => {
+                spinAudioRef.current = new Audio('https://assets.mixkit.co/active_storage/sfx/2003/2003-preview.mp3');
+                spinAudioRef.current.loop = true;
+                fanfareAudioRef.current = new Audio('https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3');
+            }, []);
+
+            useEffect(() => {
+                const list = inputText.split('\n').map(item => item.trim()).filter(item => item !== "");
+                setItems(list);
+            }, [inputText]);
+
+            const spinWheel = () => {
+                if (isSpinning || items.length < 2) return;
+
+                setIsSpinning(true);
+                setWinner(null);
+
+                if (!isMuted && spinAudioRef.current) {
+                    spinAudioRef.current.currentTime = 0;
+                    spinAudioRef.current.play().catch(() => {});
+                }
+
+                const extraDegree = Math.floor(Math.random() * 360);
+                const spinAmount = (360 * 8) + extraDegree;
+                const newRotation = rotation + spinAmount;
+                setRotation(newRotation);
+
+                setTimeout(() => {
+                    setIsSpinning(false);
+                    if (spinAudioRef.current) {
+                        spinAudioRef.current.pause();
+                        spinAudioRef.current.currentTime = 0;
+                    }
+
+                    const actualRotation = newRotation % 360;
+                    const segmentDegrees = 360 / items.length;
+                    let index = Math.floor(((360 - actualRotation) % 360) / segmentDegrees);
+                    index = Math.min(Math.max(0, index), items.length - 1);
+                    
+                    setWinner(items[index]);
+
+                    if (!isMuted && fanfareAudioRef.current) {
+                        fanfareAudioRef.current.currentTime = 0;
+                        fanfareAudioRef.current.play().catch(() => {});
+                    }
+                }, 3500);
+            };
+
+            const handleConfirmWinner = () => {
+                if (!winner) return;
+                setHistory(prev => [winner, ...prev]);
+                const lines = inputText.split('\n');
+                const indexToRemove = lines.findIndex(line => line.trim() === winner);
+                if (indexToRemove !== -1) {
+                    const newLines = [...lines];
+                    newLines.splice(indexToRemove, 1);
+                    setInputText(newLines.join('\n'));
+                }
+                setWinner(null);
+            };
+
+            const renderSegments = () => {
+                const total = items.length;
+                if (total === 0) return null;
+                const angleStep = 360 / total;
+                const colors = ['#FFCFD2', '#FDE4CF', '#FBF8CC', '#D0F4DE', '#A9DEF9', '#E4C1F9', '#CFBAF0', '#B9FBC0', '#F1C0E8', '#FF99C8'];
+
+                return items.map((item, i) => {
+                    const startAngle = i * angleStep;
+                    const endAngle = (i + 1) * angleStep;
+                    const x1 = 200 + 190 * Math.cos((Math.PI * (startAngle - 90)) / 180);
+                    const y1 = 200 + 190 * Math.sin((Math.PI * (startAngle - 90)) / 180);
+                    const x2 = 200 + 190 * Math.cos((Math.PI * (endAngle - 90)) / 180);
+                    const y2 = 200 + 190 * Math.sin((Math.PI * (endAngle - 90)) / 180);
+                    const pathData = `M 200 200 L ${x1} ${y1} A 190 190 0 ${angleStep > 180 ? 1 : 0} 1 ${x2} ${y2} Z`;
+                    const textAngle = startAngle + angleStep / 2;
+                    const textX = 200 + 120 * Math.cos((Math.PI * (textAngle - 90)) / 180);
+                    const textY = 200 + 120 * Math.sin((Math.PI * (textAngle - 90)) / 180);
+
+                    return (
+                        <g key={`${item}-${i}`}>
+                            <path d={pathData} fill={colors[i % colors.length]} stroke="#1e293b" strokeWidth="1" />
+                            <text x={textX} y={textY} fill="#0f172a" fontSize={total > 20 ? "9" : total > 10 ? "12" : "14"} fontWeight="800" textAnchor="middle" transform={`rotate(${textAngle}, ${textX}, ${textY})`} style={{ pointerEvents: 'none' }}>
+                                {item.length > 7 ? item.substring(0, 6) + '..' : item}
+                            </text>
+                        </g>
+                    );
+                });
+            };
+
+            return (
+                <div className="min-h-screen p-4 md:p-8 flex flex-col items-center">
+                    <header className="w-full max-w-6xl flex justify-between items-center mb-8">
+                        <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200">
+                                <IconRotate />
+                            </div>
+                            <div>
+                                <h1 className="text-2xl font-black">발표자 뽑기 룰렛</h1>
+                                <p className="text-xs text-slate-400 font-bold">WEB VERSION WITH SOUND</p>
+                            </div>
+                        </div>
+                        <button onClick={() => setIsMuted(!isMuted)} className={`p-3 rounded-2xl shadow-md transition-all ${isMuted ? 'bg-rose-100 text-rose-500' : 'bg-white text-indigo-500'}`}>
+                            {isMuted ? <IconVolumeX /> : <IconVolume2 />}
+                        </button>
+                    </header>
+
+                    <main className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                        <div className="lg:col-span-7 flex flex-col items-center">
+                            <div className="relative mb-12">
+                                <div className="absolute top-[-25px] left-1/2 -translate-x-1/2 z-30 flex flex-col items-center">
+                                    <div className="w-12 h-14 bg-rose-500 rounded-b-full border-4 border-white shadow-xl"></div>
+                                    <div className="w-0 h-0 border-l-[24px] border-l-transparent border-r-[24px] border-r-transparent border-t-[30px] border-t-rose-500 -mt-1"></div>
+                                </div>
+                                <div className="relative w-[340px] h-[340px] sm:w-[500px] sm:h-[500px] p-4 bg-white rounded-full shadow-2xl border border-slate-100">
+                                    <div className="w-full h-full rounded-full border-[10px] border-slate-900 overflow-hidden bg-white wheel-transition" style={{ transform: `rotate(${rotation}deg)` }}>
+                                        <svg viewBox="0 0 400 400" className="w-full h-full">
+                                            {items.length > 0 ? renderSegments() : <circle cx="200" cy="200" r="190" fill="#f1f5f9" stroke="#e2e8f0" strokeWidth="2" strokeDasharray="10,5" />}
+                                        </svg>
+                                    </div>
+                                    <button onClick={spinWheel} disabled={isSpinning || items.length < 2} className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 sm:w-36 sm:h-36 rounded-full border-[8px] border-slate-900 z-20 shadow-xl flex flex-col items-center justify-center transition-all ${isSpinning || items.length < 2 ? 'bg-slate-300' : 'bg-slate-900 hover:scale-105 active:scale-95 text-white'}`}>
+                                        <span className="font-black text-2xl sm:text-3xl">SPIN</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="flex gap-4 w-full max-w-lg">
+                                <div className="flex-1 bg-white p-5 rounded-3xl border border-slate-100 shadow-sm text-center">
+                                    <p className="text-[10px] font-black text-slate-400">WAITING</p>
+                                    <p className="text-3xl font-black text-indigo-600">{items.length}명</p>
+                                </div>
+                                <div className="flex-1 bg-white p-5 rounded-3xl border border-slate-100 shadow-sm text-center">
+                                    <p className="text-[10px] font-black text-slate-400">DONE</p>
+                                    <p className="text-3xl font-black text-rose-500">{history.length}명</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="lg:col-span-5 flex flex-col gap-6 w-full">
+                            <div className="bg-white p-7 rounded-[2rem] shadow-xl border border-slate-100">
+                                <div className="flex items-center gap-2 mb-4">
+                                    <IconUserMinus />
+                                    <h3 className="font-extrabold text-slate-700">참여자 명단</h3>
+                                </div>
+                                <textarea className="w-full h-64 p-5 text-lg border-2 border-slate-50 rounded-2xl focus:outline-none focus:border-indigo-200 transition-all resize-none bg-slate-50 font-medium" placeholder="이름을 입력하세요..." value={inputText} onChange={(e) => setInputText(e.target.value)} disabled={isSpinning} />
+                            </div>
+                            <div className="bg-slate-900 p-7 rounded-[2rem] shadow-2xl text-white min-h-[250px] flex flex-col">
+                                <h3 className="font-extrabold mb-4 flex items-center gap-2"><IconTrophy /> 당첨 기록</h3>
+                                <div className="flex-1 overflow-y-auto max-h-[300px] custom-scrollbar grid grid-cols-2 gap-2 pr-2">
+                                    {history.map((name, i) => (
+                                        <div key={i} className="bg-slate-800 border border-slate-700 p-3 rounded-xl text-sm font-bold truncate">
+                                            <span className="text-slate-500 mr-2">{history.length - i}</span>{name}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+
+                    {winner && !isSpinning && (
+                        <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-xl z-[100] flex items-center justify-center p-4">
+                            <div className="bg-white rounded-[3rem] p-12 max-w-sm w-full text-center shadow-2xl animate-in zoom-in-90 duration-500 border-b-[12px] border-indigo-100 relative overflow-hidden">
+                                <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-indigo-500 to-rose-500"></div>
+                                <div className="w-28 h-28 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-8"><IconTrophy /></div>
+                                <h2 className="text-xs font-black text-indigo-500 uppercase tracking-widest mb-4">Winner Found!</h2>
+                                <div className="text-6xl font-black text-slate-900 mb-10 break-words">{winner}</div>
+                                <button onClick={handleConfirmWinner} className="w-full py-6 bg-slate-900 text-white rounded-[2rem] font-black text-xl hover:bg-indigo-600 transition-all active:scale-95">확인 후 제외</button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
